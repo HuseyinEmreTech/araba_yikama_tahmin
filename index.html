@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Araba Yıkama Tahmin - İskenderun hava verisiyle regresyon projesi">
+    <title>Araba Yıkama Tahmin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha256-tXCrvaljxgtN5LT/Syb5Mm9T+yzPFGH98JVcoJT7JTk=" crossorigin="">
+    <link rel="stylesheet" href="styles.css">
+    <style>
+        .map-container { height: 320px; border-radius: var(--radius-md); overflow: hidden; border: var(--glass-border); background: var(--bg-tertiary); }
+        .map-container.leaflet-container { font-family: var(--font-body); }
+        .flow-card { display: flex; align-items: flex-start; gap: 20px; padding: 24px; background: rgba(255, 255, 255, 0.03); border-radius: var(--radius-md); border: var(--glass-border); margin-bottom: 16px; }
+        .flow-card i { font-size: 1.5rem; color: var(--accent-secondary); margin-top: 2px; }
+        .date-info { background: linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(6, 182, 212, 0.1)); border: 1px solid rgba(99, 102, 241, 0.3); border-radius: var(--radius-md); padding: 24px; margin: 24px 0; }
+        .result-badge { padding: 6px 14px; border-radius: 20px; font-size: 0.9rem; font-weight: 600; }
+        .result-badge.yika { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+        .result-badge.yikama { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+        .rapor-satir { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: rgba(0,0,0,0.2); border-radius: 8px; font-size: 0.9rem; }
+        .rapor-satir .tarih { min-width: 90px; color: var(--text-primary); }
+        .rapor-satir .detay { color: var(--text-muted); font-size: 0.85rem; }
+        .rapor-satir .durum { margin-left: auto; }
+    </style>
+</head>
+
+<body>
+    <div class="aurora-bg"></div>
+
+    <nav class="navbar">
+        <div class="container nav-container">
+            <a href="index.html" class="logo">Araba Yıkama Tahmin</a>
+            <div class="nav-links">
+                <a href="https://github.com/HuseyinEmreTech/araba_yikama_tahmin" target="_blank" class="nav-link"><i class="fab fa-github" style="margin-right: 6px;"></i> GitHub</a>
+            </div>
+        </div>
+    </nav>
+
+    <section class="hero" style="min-height: 50vh;">
+        <div class="container hero-content">
+            <div class="text-sm mono" style="color: var(--accent-secondary); margin-bottom: 12px;">Makine Öğrenmesi / Regresyon Projesi</div>
+            <h1 class="text-gradient">Araba Yıkama Tahmin</h1>
+            <p style="max-width: 640px; margin: 0 auto; line-height: 1.7;">
+                2026 veya 2027'den bir tarih seçin — geçmiş 20 yılın verisine göre o gün ve sonrasındaki 10 gün için
+                yağmur olasılığı tahmin edilir. <strong>Arabamı yıkamalı mıyım?</strong> sorusuna
+                veriye dayalı cevap veren bir regresyon projesidir.
+            </p>
+        </div>
+    </section>
+
+    <section>
+        <div class="container" style="max-width: 900px;">
+            <div style="display: grid; gap: 48px;">
+
+                <div class="project-card" style="padding: 32px; height: auto;">
+                    <h2 style="margin-bottom: 8px;"><i class="fas fa-map-marker-alt" style="color: var(--accent-secondary); margin-right: 12px;"></i>Proje Bölgesi: İskenderun</h2>
+                    <p style="color: var(--text-muted); margin-bottom: 20px; font-size: 0.95rem;">Hatay ili, Akdeniz kıyısı. Koordinat: 36.59°K, 36.17°D. Open-Meteo Archive API ile <strong>ERA5 reanalysis</strong> verisi (2004–2024).</p>
+                    <div id="map" class="map-container"></div>
+                </div>
+
+                <div class="project-card" style="padding: 32px; height: auto;">
+                    <h2 style="margin-bottom: 12px;"><i class="fas fa-calendar-check" style="color: var(--accent-primary); margin-right: 12px;"></i>Tarih Seç – Tahmin Al</h2>
+                    <p style="color: var(--text-muted); margin-bottom: 24px; font-size: 0.95rem;">2026 veya 2027'den bir tarih seçin. Geçmiş 20 yılın verisine göre <strong>seçtiğiniz gün ve sonrası 10 gün</strong> için yağmur tahmini ve "Yıkala / Yıkama" önerisi.</p>
+                    <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-bottom: 24px;">
+                        <label style="display: flex; align-items: center; gap: 10px;">
+                            <span style="color: var(--text-secondary);">Tarih:</span>
+                            <input type="date" id="tarihSec" min="2026-01-01" max="2027-12-31" value="2026-06-15" style="padding: 12px 16px; border-radius: 8px; border: var(--glass-border); background: rgba(255,255,255,0.05); color: var(--text-primary); font-size: 1rem;">
+                        </label>
+                        <button id="tahminBtn" class="btn btn-primary"><i class="fas fa-cloud-sun-rain" style="margin-right: 8px;"></i> Tahmin Et</button>
+                    </div>
+                    <div id="tahminSonuc" class="date-info" style="display: none;">
+                        <h3 style="margin-bottom: 16px; color: var(--text-primary);" id="sonucBaslik"></h3>
+                        <p style="color: var(--text-secondary); margin-bottom: 20px;" id="sonucOzet"></p>
+                        <div style="margin-bottom: 20px;">
+                            <h4 style="margin-bottom: 12px; font-size: 1rem; color: var(--text-secondary);">Seçtiğiniz gün ve sonrası 10 gün hava raporu</h4>
+                            <div id="rapor10Gun" style="display: grid; gap: 8px;"></div>
+                        </div>
+                        <p style="margin: 0; font-size: 1.2rem;" id="sonucOneri"></p>
+                    </div>
+                </div>
+
+                <div class="project-card" style="padding: 32px; height: auto;">
+                    <h2 style="margin-bottom: 8px;"><i class="fas fa-graduation-cap" style="color: var(--accent-primary); margin-right: 12px;"></i>Proje Nasıl Çalışır</h2>
+                    <p style="color: var(--text-muted); margin-bottom: 32px; font-size: 0.95rem;">Makine öğrenmesi ile regresyon tabanlı yağış tahmini. Adım adım metodoloji:</p>
+                    <div class="flow-card">
+                        <i class="fas fa-database"></i>
+                        <div>
+                            <h4 style="margin-bottom: 8px;">Adım 1 — Veri Toplama</h4>
+                            <p style="color: var(--text-muted); margin: 0;">Open-Meteo Archive API ile İskenderun için 2004–2024 arası 20 yıllık günlük hava verisi.</p>
+                        </div>
+                    </div>
+                    <div class="flow-card">
+                        <i class="fas fa-brain"></i>
+                        <div>
+                            <h4 style="margin-bottom: 8px;">Adım 2–4 — Model</h4>
+                            <p style="color: var(--text-muted); margin: 0;">Özellik mühendisliği, Ridge/RandomForest/XGBoost eğitimi, tahmin &gt; 0.5 mm → Yıkama karar kuralı.</p>
+                        </div>
+                    </div>
+                    <div class="flow-card">
+                        <i class="fas fa-calendar-alt"></i>
+                        <div>
+                            <h4 style="margin-bottom: 8px;">Adım 5 — predictions.json</h4>
+                            <p style="color: var(--text-muted); margin: 0;">Her (ay, gün) için geçmiş yağış ortalaması ve yağmur olasılığı; 10 günlük pencere ile temiz kalma süresi tahmini.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 16px; flex-wrap: wrap; justify-content: center;">
+                    <a href="https://github.com/HuseyinEmreTech/araba_yikama_tahmin" target="_blank" class="btn btn-primary"><i class="fab fa-github" style="margin-right: 8px;"></i> Kodu İncele</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <footer>
+        <div class="container disable-select">
+            <p>&copy; 2026 Hüseyin Emre. Araba Yıkama Tahmin Projesi.</p>
+        </div>
+    </footer>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha256-XJrs/DDkVkUZ29zdzFOkGCJ9zHVo5hnpdi3c7HYJ7Uc=" crossorigin=""></script>
+    <script src="map.js"></script>
+</body>
+
+</html>
